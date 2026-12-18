@@ -1,0 +1,113 @@
+# wvs-monitor
+import json
+import os
+import requests
+from datetime import datetime, timezone, timedelta
+from playwright.sync_api import sync_playwright
+
+# 從 GitHub Secrets 讀取
+TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN")
+TG_CHAT_ID = os.environ.get("TG_CHAT_ID")
+
+# 要監控的多個商品：{ "自訂名稱": "商品網址" }
+TARGETS = {
+    "[日區]TXT原皮": "https://shop.weverse.io/ko/shop/JPY/artists/3/sales/27792",
+    "[日區]TXT大娃": "https://shop.weverse.io/ko/shop/JPY/artists/3/sales/68941",
+    "[日區]TXT彩娃": "https://shop.weverse.io/ko/shop/JPY/artists/3/sales/31692",
+}
+
+STATUS_FILE = "status.json"
+TW_TZ = timezone(timedelta(hours=8))
+
+
+def load_status() -> dict:
+    if os.path.exists(STATUS_FILE):
+        with open(STATUS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+def save_status(status: dict):
+    with open(STATUS_FILE, "w", encoding="utf-8") as f:
+        json.dump(status, f, ensure_ascii=False, indent=2)
+
+
+def send_tg_message(text: str):
+    if not TG_BOT_TOKEN or not TG_CHAT_ID:
+        print("[警告] 未設定 TG_BOT_TOKEN 或 TG_CHAT_ID")
+        return
+    url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
+    payload = {
+        "chat_id": TG_CHAT_ID,
+        "text": text,
+        "disable_web_page_preview": False,
+    }
+    try:
+        r = requests.post(url, json=payload, timeout=15)
+        if r.status_code != 200:
+            print(f"[TG 失敗] {r.status_code} {r.text}")
+    except Exception as e:
+        print(f"[TG 錯誤] {e}")
+
+
+def check_product_in_stock(page, url: str) -> tuple[bool, str]:
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(3000)
+
+        body_text = page.locator("body").inner_text().lower()
+
+        sold_out_keywords = ["售罄", "sold out", "품절", "品切れ", "已售完"]
+        in_stock_keywords = ["立即購買", "加入購物車", "buy now", "add to cart", "바로구매", "장바구니"]
+
+        has_sold_out = any(k in body_text for k in sold_out_keywords)
+        has_in_stock = any(k in body_text for k in in_stock_keywords)
+
+        if has_in_stock and not has_sold_out:
+            return True, "in_stock"
+        elif has_sold_out:
+            return False, "sold_out"
+        else:
+            return False, "unknown"
+    except Exception as e:
+        print(f"[讀取錯誤] {url} -> {e}")
+        return False, "error"
+
+
+def main():
+    now = datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S")
+    last_status = load_status()
+    new_status = dict(last_status)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 800},
+            locale="zh-TW"
+        )
+        page = context.new_page()
+
+        for name, url in TARGETS.items():
+            in_stock, current_state = check_product_in_stock(page, url)
+            prev_state = last_status.get(name, "sold_out")
+            print(f"[{now}] {name}: {prev_state} -> {current_state}")
+
+            if in_stock and prev_state != "in_stock":
+                msg = (
+                    f"🚨 WVS 補貨通知！\n\n"
+                    f"📦 商品：{name}\n"
+                    f"⏰ 時間：{now}\n"
+                    f"🔗 連結：{url}"
+                )
+                send_tg_message(msg)
+                new_status[name] = "in_stock"
+            elif current_state == "sold_out":
+                new_status[name] = "sold_out"
+
+        browser.close()
+
+    save_status(new_status)
+
+
+if __name__ == "__main__":
+    main()
