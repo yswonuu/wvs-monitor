@@ -55,20 +55,24 @@ def send_tg_message(text: str):
 def check_product_in_stock(page, url: str) -> tuple[bool, str]:
     try:
         page.goto(url, wait_until="domcontentloaded", timeout=30000)
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(4000)
 
-        body_text = page.locator("body").inner_text().lower()
+        # 只抓取頁面上所有 button 的文字（避免被頁面其他區塊干擾）
+        buttons = page.locator("button").all_inner_texts()
+        button_texts = " | ".join(t.strip().lower() for t in buttons if t.strip())
+        print(f"  [偵測到的按鈕] {button_texts[:150]}")
 
         sold_out_keywords = ["售罄", "sold out", "품절", "品切れ", "已售完"]
         in_stock_keywords = ["立即購買", "加入購物車", "buy now", "add to cart", "바로구매", "장바구니"]
 
-        has_sold_out = any(k in body_text for k in sold_out_keywords)
-        has_in_stock = any(k in body_text for k in in_stock_keywords)
+        has_sold_out = any(k in button_texts for k in sold_out_keywords)
+        has_in_stock = any(k in button_texts for k in in_stock_keywords)
 
-        if has_in_stock and not has_sold_out:
-            return True, "in_stock"
-        elif has_sold_out:
+        # 如果按鈕中有出現售罄，一律優先視為缺貨
+        if has_sold_out:
             return False, "sold_out"
+        elif has_in_stock:
+            return True, "in_stock"
         else:
             return False, "unknown"
     except Exception as e:
