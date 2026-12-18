@@ -15,6 +15,8 @@ TARGETS = {
     "[日區]TXT大娃": "https://shop.weverse.io/ko/shop/JPY/artists/3/sales/68941",
     "[日區]TXT彩娃": "https://shop.weverse.io/ko/shop/JPY/artists/3/sales/31692",
     "[韓區]TXT原皮": "https://shop.weverse.io/ko/shop/KRW/artists/3/sales/43782",
+
+    "[日區]SVT RIGHT HERE JAPAN球衣": "https://shop.weverse.io/ko/shop/JPY/artists/7/sales/31138",
 }
 
 STATUS_FILE = "status.json"
