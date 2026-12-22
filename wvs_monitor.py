@@ -19,6 +19,7 @@ TARGETS = {
 
     "[日區]SVT RIGHT HERE JAPAN球衣": "https://shop.weverse.io/ko/shop/JPY/artists/7/sales/31138",
     "[日區]SVT RIGHT HERE JAPAN扇子": "https://shop.weverse.io/ko/shop/JPY/artists/7/sales/31092",
+    "[日區]SVT RIGHT HERE JAPAN外套": "https://shop.weverse.io/ko/shop/JPY/artists/7/sales/31139",
     "[韓區]Miniteen站姿": "https://shop.weverse.io/ko/shop/KRW/artists/7/sales/42410",
     "[韓區]Nanabnb毛帽": "https://shop.weverse.io/ko/shop/KRW/artists/7/sales/40079",
 }
